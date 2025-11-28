@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>⭐ Pati Home 59 Basit Oyun ⭐</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #fce3a7;
+            font-family: 'Fredoka', cursive;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            max-height: 800px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 5px solid #ff8c00;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F7FA 70%, #90EE90 100%);
+        }
+
+        #corner-text {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+            background-color: #FF8C00;
+            padding: 4px 8px;
+            border-radius: 6px;
+            z-index: 10;
+        }
+
+        #score-board {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 6px 15px;
+            border-radius: 20px;
+            z-index: 10;
+        }
+
+        /* Kedi Stili (Daha büyük ve sevimli emoji) */
+        #cat {
+            position: absolute;
+            bottom: 10px;
+            font-size: 60px; /* Büyük ve görünür kedi */
+            transition: left 0.05s linear;
+        }
+
+        /* Yiyecek Stili */
+        .food {
+            position: absolute;
+            top: -50px;
+            font-size: 30px;
+        }
+
+        #game-over-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+            z-index: 20;
+        }
+
+        #game-over-screen h1 {
+            color: #ffc107;
+            font-size: 48px;
+        }
+
+        #restart-button, #save-score-button {
+            margin: 10px 5px;
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #FF8C00;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #e67e00;
+        }
+        
+        #score-save-form { display: none; margin-top: 20px; }
+        #score-save-form input { padding: 10px; font-size: 18px; border: none; border-radius: 5px; margin-right: 10px; width: 150px; }
+
+        #highscores-list { margin-top: 30px; width: 80%; max-width: 300px; list-style: none; padding: 0; color: white;}
+        #highscores-list li { padding: 8px 15px; border-bottom: 1px dashed rgba(255, 255, 255, 0.3); display: flex; justify-content: space-between; font-size: 18px;}
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="corner-text">pati home 59</div>
+    <div id="score-board">Puan: <span id="score">0</span></div>
+    
+    <div id="cat">🐈</div> <div id="game-over-screen">
+        <h1>OYUN BİTTİ!</h1>
+        <p>Son Skorun: <span id="final-score">0</span></p>
+
+        <div id="score-save-form">
+            <input type="text" id="player-name" placeholder="Adınız Soyadınız" maxlength="15">
+            <button id="save-score-button">Skoru Kaydet</button>
+        </div>
+
+        <button id="restart-button">Tekrar Oyna</button>
+
+        <h2>En İyi 5 Pati</h2>
+        <ul id="highscores-list">
+            </ul>
+    </div>
+</div>
+
+<script>
+    const gameContainer = document.getElementById('game-container');
+    const catElement = document.getElementById('cat');
+    const scoreElement = document.getElementById('score');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const finalScoreElement = document.getElementById('final-score');
+    const restartButton = document.getElementById('restart-button');
+    const playerNameInput = document.getElementById('player-name');
+    const saveScoreButton = document.getElementById('save-score-button');
+    const scoreSaveForm = document.getElementById('score-save-form');
+    const highscoresList = document.getElementById('highscores-list');
+
+    let score = 0;
+    let isGameOver = false;
+    let catX = gameContainer.clientWidth / 2 - 30; // Başlangıç pozisyonu
+    const catSpeed = 10;
+    let gameLoopId;
+    let spawnIntervalId;
+    let foods = [];
+
+    // --- Başlangıç Ayarları ---
+    function setCatPosition() {
+        catX = gameContainer.clientWidth / 2 - catElement.clientWidth / 2;
+        catElement.style.left = catX + 'px';
+    }
+    window.addEventListener('resize', setCatPosition);
+    setCatPosition();
+    
+
+    // --- KONTROLLER (Tuş ve Dokunmatik) ---
+    let rightPressed = false;
+    let leftPressed = false;
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === "Right" || e.key === "ArrowRight") rightPressed = true;
+        if (e.key === "Left" || e.key === "ArrowLeft") leftPressed = true;
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.key === "Right" || e.key === "ArrowRight") rightPressed = false;
+        if (e.key === "Left" || e.key === "ArrowLeft") leftPressed = false;
+    });
+
+    gameContainer.addEventListener('touchstart', handleTouch, { passive: false });
+    gameContainer.addEventListener('touchend', endTouch);
+
+    function handleTouch(e) {
+        e.preventDefault();
+        const touchX = e.touches[0].clientX;
+        const gameRect = gameContainer.getBoundingClientRect();
+        const touchRelativeX = touchX - gameRect.left;
+        const gameMiddle = gameContainer.clientWidth / 2;
+
+        if (touchRelativeX > gameMiddle) {
+            rightPressed = true;
+            leftPressed = false;
+        } else {
+            leftPressed = true;
+            rightPressed = false;
+        }
+    }
+
+    function endTouch() {
+        rightPressed = false;
+        leftPressed = false;
+    }
+
+    // --- Yemek Yaratma ve Hareket Ettirme ---
+    function spawnFood() {
+        if (isGameOver) return;
+        const isBad = Math.random() < 0.25;
+        const foodElement = document.createElement('div');
+        foodElement.classList.add('food');
+        foodElement.innerHTML = isBad ? '☣️' : '🦴'; // Bozuk Mama (Biyotehlike) : Normal Mama (Kemik)
+        foodElement.isBad = isBad;
+        foodElement.speed = Math.random() * 1.5 + 2;
+
+        const foodWidth = 30;
+        foodElement.style.left = Math.random() * (gameContainer.clientWidth - foodWidth) + 'px';
+        gameContainer.appendChild(foodElement);
+        foods.push(foodElement);
+    }
+
+    function updateFood() {
+        const catRect = catElement.getBoundingClientRect();
+        const catContainerRect = gameContainer.getBoundingClientRect();
+        
+        // Kediye göre mutlak pozisyon hesaplama
+        const catLeft = catElement.offsetLeft;
+        const catBottom = catElement.offsetTop + catElement.clientHeight;
+        const catRight = catLeft + catElement.clientWidth;
+        const catTop = catElement.offsetTop;
+
+
+        for (let i = 0; i < foods.length; i++) {
+            const food = foods[i];
+            
+            // Yiyeceği hareket ettir
+            let currentY = food.offsetTop;
+            food.style.top = (currentY + food.speed) + 'px';
+
+            // Yiyecek konteynırdan çıktıysa (oyun bitiş kontrolü)
+            if (currentY > gameContainer.clientHeight) {
+                if (!food.isBad) {
+                    endGame();
+                    return;
+                }
+                food.remove();
+                foods.splice(i, 1);
+                i--;
+                continue;
+            }
+
+            // Çarpışma Kontrolü (Görsel öğelerin pozisyonlarını kullanıyoruz)
+            const foodLeft = food.offsetLeft;
+            const foodTop = food.offsetTop;
+            const foodRight = foodLeft + food.clientWidth;
+            const foodBottom = foodTop + food.clientHeight;
+
+            // Basit AABB çarpışması (Aşırı detaylı değil, ama çalışır)
+            if (catLeft < foodRight && catRight > foodLeft && catTop < foodBottom && catBottom > foodTop) {
+                if (food.isBad) {
+                    score -= 5;
+                    catElement.style.transform = 'rotate(10deg)'; // Cezalandırılma efekti
+                    setTimeout(() => catElement.style.transform = 'rotate(0deg)', 100);
+                } else {
+                    score += 10;
+                    catElement.style.transform = 'scale(1.1)'; // Ödül efekti
+                    setTimeout(() => catElement.style.transform = 'scale(1)', 100);
+                }
+                scoreElement.innerText = score;
+                food.remove();
+                foods.splice(i, 1);
+                i--;
+            }
+        }
+    }
+
+    function updateCatPosition() {
+        let newCatX = catX;
+
+        if (rightPressed) newCatX += catSpeed;
+        if (leftPressed) newCatX -= catSpeed;
+
+        // Sınır Kontrolü
+        if (newCatX < 0) newCatX = 0;
+        if (newCatX > gameContainer.clientWidth - catElement.clientWidth) {
+            newCatX = gameContainer.clientWidth - catElement.clientWidth;
+        }
+
+        catX = newCatX;
+        catElement.style.left = catX + 'px';
+    }
+
+
+    function gameLoop() {
+        if (isGameOver) return;
+        updateCatPosition();
+        updateFood();
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    // --- SKOR YÖNETİMİ ---
+    function getHighscores() {
+        const scores = JSON.parse(localStorage.getItem('patiHomeHighscores') || '[]');
+        return scores.sort((a, b) => b.score - a.score).slice(0, 5);
+    }
+
+    function saveScore() {
+        const name = playerNameInput.value.trim();
+        if (name.length < 2) {
+            alert("Lütfen geçerli bir isim girin!");
+            return;
+        }
+
+        const scores = getHighscores();
+        scores.push({ name: name.substring(0, 15), score: score }); // 15 karakter sınırı
+        
+        const newScores = scores.sort((a, b) => b.score - a.score).slice(0, 5);
+        localStorage.setItem('patiHomeHighscores', JSON.stringify(newScores));
+
+        playerNameInput.value = '';
+        scoreSaveForm.style.display = 'none';
+        displayHighscores(); 
+        restartButton.style.display = 'block'; 
+    }
+
+    function displayHighscores() {
+        const scores = getHighscores();
+        highscoresList.innerHTML = '';
+        
+        if (scores.length === 0) {
+            highscoresList.innerHTML = '<li>Henüz skor yok. İlk sen ol!</li>';
+            return;
+        }
+
+        scores.forEach((item, index) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span>${index + 1}. ${item.name}</span> <span>${item.score}</span>`;
+            highscoresList.appendChild(li);
+        });
+    }
+
+    function endGame() {
+        isGameOver = true;
+        clearInterval(spawnIntervalId);
+        cancelAnimationFrame(gameLoopId);
+        gameOverScreen.style.display = 'flex';
+        finalScoreElement.innerText = score;
+
+        foods.forEach(f => f.remove());
+        foods = [];
+
+        scoreSaveForm.style.display = 'flex';
+        restartButton.style.display = 'none';
+        
+        displayHighscores();
+    }
+
+    function resetGame() {
+        score = 0;
+        scoreElement.innerText = score;
+        isGameOver = false;
+        foods.forEach(f => f.remove());
+        foods = [];
+        setCatPosition();
+        gameOverScreen.style.display = 'none';
+        scoreSaveForm.style.display = 'none';
+        restartButton.style.display = 'block';
+        startGame();
+    }
+
+    function startGame() {
+        spawnIntervalId = setInterval(spawnFood, 1000); // Her saniye yeni mama
+        gameLoop();
+    }
+
+    restartButton.addEventListener('click', resetGame);
+    saveScoreButton.addEventListener('click', saveScore);
+    
+    // Oyun Başlatma
+    startGame();
+    displayHighscores();
+
+</script>
+</body>
+</html>
